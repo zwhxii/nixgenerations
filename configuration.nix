@@ -26,7 +26,8 @@
   imports =
     [ 
       ./hardware-configuration.nix
-      ./mangowm.nix
+      ./dwl.nix
+#      ./mangowm.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];

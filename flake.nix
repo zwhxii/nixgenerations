@@ -4,24 +4,27 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixpkgs-old-lo.url = "github:NixOS/nixpkgs/044bfe75bfe4c7bbe043dc17b5e42ea823b84a09";
-    mangowm = {
-      url = "github:mangowm/mango/0.18.5";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-#    river = {
-#      url = "git+https://codeberg.org/river/river-classic.git?ref=refs/tags/v0.3.18";
-#      flake = false;
-#    };
     home-manager = {
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = inputs @ { self, nixpkgs, mangowm, home-manager, nixpkgs-old-lo }: {
+  outputs = { self, nixpkgs, home-manager, nixpkgs-old-lo, ... }:
+  let
+    system = "x86_64-linux";
+  in {
+    packages.${system}.dwl =
+      (nixpkgs.legacyPackages.${system}.callPackage ./dwl/package.nix { }).overrideAttrs (old: {
+        postPatch = old.postPatch + ''
+          substituteInPlace desktop.h \
+            --replace-fail '|| !c || !c->mon' '|| !c || c->isfloating || !c->mon'
+        '';
+      });
+
     nixosConfigurations.NixOSMachine = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      specialArgs = { inherit inputs; };
+      inherit system;
+      specialArgs.dwlPackage = self.packages.${system}.dwl;
       modules = [
         ./configuration.nix
         home-manager.nixosModules.home-manager
@@ -30,11 +33,11 @@
           home-manager.useUserPackages = true;
           home-manager.users.whixie = ./home.nix;
         }
-        ({ pkgs, ... }: {
+        {
           environment.systemPackages = [
             nixpkgs-old-lo.legacyPackages.x86_64-linux.libreoffice-fresh
           ];
-        })
+        }
       ];
     };
   };

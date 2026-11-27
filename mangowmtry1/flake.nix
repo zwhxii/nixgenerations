@@ -4,21 +4,20 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixpkgs-old-lo.url = "github:NixOS/nixpkgs/044bfe75bfe4c7bbe043dc17b5e42ea823b84a09";
+    mangowm = {
+      url = "github:mangowm/mango/0.18.5";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     home-manager = {
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, nixpkgs-old-lo, ... }:
-  let
-    system = "x86_64-linux";
-  in {
-    packages.${system}.dwl = nixpkgs.legacyPackages.${system}.callPackage ./dwl/package.nix { };
-
+  outputs = inputs @ { self, nixpkgs, mangowm, home-manager, nixpkgs-old-lo }: {
     nixosConfigurations.NixOSMachine = nixpkgs.lib.nixosSystem {
-      inherit system;
-      specialArgs.dwlPackage = self.packages.${system}.dwl;
+      system = "x86_64-linux";
+      specialArgs = { inherit inputs; };
       modules = [
         ./configuration.nix
         home-manager.nixosModules.home-manager
@@ -27,11 +26,11 @@
           home-manager.useUserPackages = true;
           home-manager.users.whixie = ./home.nix;
         }
-        {
+        ({ pkgs, ... }: {
           environment.systemPackages = [
             nixpkgs-old-lo.legacyPackages.x86_64-linux.libreoffice-fresh
           ];
-        }
+        })
       ];
     };
   };

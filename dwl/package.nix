@@ -8,7 +8,7 @@
 }:
 
 let
-  waybarDir = ../waybar;
+  waybarDir = ./waybar;
   session = writeShellScript "dwl-session" (
     builtins.replaceStrings
       [ "@waybarDir@" "@dbusUpdate@" ]
