@@ -27,18 +27,35 @@
     [ 
       ./hardware-configuration.nix
       ./dwl.nix
-#      ./mangowm.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  # Easy Anti-Cheat launches a native Linux installer on the host outside Proton.
+  programs.nix-ld.enable = true;
+  systemd.tmpfiles.rules = [
+    "d /usr/local/bin 0755 root root -"
+    "d /usr/lib/systemd/system 0755 root root -"
+  ];
+
   nixpkgs.overlays = [
     (final: prev: {
       openldap = prev.openldap.overrideAttrs (_: { doCheck = false; });
     })
   ];
 
-  boot.loader.systemd-boot.enable = true;
+  boot.loader.systemd-boot.enable = false;
   boot.loader.efi.canTouchEfiVariables = true;
+  boot.lanzaboote = {
+    enable = true;
+    pkiBundle = "/var/lib/sbctl";
+    autoGenerateKeys.enable = true;
+    autoEnrollKeys = {
+      enable = true;
+      includeMicrosoftKeys = true;
+      includeFirmwareBuiltinKeys = true;
+    };
+  };
   boot.initrd.kernelModules = [ "dm_mod" "cryptd" "aesni_intel" "amdgpu" ];
   services.xserver.videoDrivers = [ "amdgpu" ];
 
@@ -125,6 +142,8 @@
      pavucontrol
      qpwgraph
      codex
+     heroic
+     sbctl
      #libva-utils
      #obs-studio
    ];
