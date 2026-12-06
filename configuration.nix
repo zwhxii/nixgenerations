@@ -31,7 +31,7 @@
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  # Easy Anti-Cheat launches a native Linux installer on the host outside Proton.
+# EAC bullsheet
   programs.nix-ld.enable = true;
   systemd.tmpfiles.rules = [
     "d /usr/local/bin 0755 root root -"
