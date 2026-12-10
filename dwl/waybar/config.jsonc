@@ -12,7 +12,7 @@
   // Choose the order of the modules
   "modules-left": ["dwl/tags", "group/custom-group", "dwl/window"],
 
-  "modules-center": [],
+  "modules-center": ["clock"],
 
   "modules-right": [
     "bluetooth",
@@ -22,7 +22,6 @@
     "temperature",
     "wireplumber",
     "battery",
-    "clock",
   ],
 
   "group/custom-group": {

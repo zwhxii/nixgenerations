@@ -125,8 +125,9 @@
      git
      htop
      nvtopPackages.amd
-     discord
      fastfetch
+     vesktop
+     fuzzel
      python3
      librewolf
      net-tools
