@@ -20,7 +20,7 @@ if [[ -r "$HOME/Pictures/mal01.png" ]]; then
     children+=("$!")
 fi
 
-waybar --config "@waybarDir@/config.jsonc" --style "@waybarDir@/style.css" &
+"@dwlbar@" &
 children+=("$!")
 
 easyeffects &

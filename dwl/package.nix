@@ -5,14 +5,15 @@
   dbus,
   writeShellScript,
   writeText,
+  callPackage,
 }:
 
 let
-  waybarDir = ./waybar;
+  panel = callPackage ./bar/package.nix { };
   session = writeShellScript "dwl-session" (
     builtins.replaceStrings
-      [ "@waybarDir@" "@dbusUpdate@" ]
-      [ "${waybarDir}" "${dbus}/bin/dbus-update-activation-environment" ]
+      [ "@dwlbar@" "@dbusUpdate@" ]
+      [ "${panel}/bin/dwlbar" "${dbus}/bin/dbus-update-activation-environment" ]
       (builtins.readFile ./session.sh)
   );
   snip = writeShellScript "dwl-snip" (builtins.readFile ./snip.sh);
@@ -56,5 +57,6 @@ dwl.overrideAttrs (old: {
 
   passthru = (old.passthru or { }) // {
     providedSessions = [ "dwl" ];
+    inherit panel;
   };
 })

@@ -1,0 +1,62 @@
+@import url("colors.css");
+
+@define-color panel_fg #c2b8ae;
+@define-color panel_bg #030102;
+@define-color urgent #f14241;
+
+#dwlbar,
+menu {
+  color: @panel_fg;
+  background-color: @panel_bg;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 14px;
+}
+
+#layout,
+#title {
+  padding: 0 7px;
+}
+
+#tag.occupied {
+  box-shadow: inset 0 -2px @color6;
+}
+
+#tag.selected {
+  color: @color7;
+  box-shadow: inset 0 -2px @color7;
+  font-weight: bold;
+}
+
+#tag.urgent {
+  color: @urgent;
+}
+
+/* Tray menus and their submenus open in separate GTK popup windows. */
+menu {
+  background-image: none;
+  border: 1px solid @background;
+  border-radius: 0;
+  padding: 3px 0;
+}
+
+menu menuitem {
+  color: @panel_fg;
+  background: none;
+  border-radius: 0;
+  padding: 4px 10px;
+}
+
+menu menuitem:hover {
+  color: @background;
+  background-color: @color7;
+}
+
+menu menuitem:disabled {
+  color: alpha(@panel_fg, 0.55);
+}
+
+menu separator {
+  background-color: @color2;
+  min-height: 1px;
+  margin: 3px 5px;
+}

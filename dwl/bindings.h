@@ -22,7 +22,7 @@ static const Key keys[] = {
 	{ SUPER | CTRL, XKB_KEY_Right, focusstack, {.i = 1} },
 	{ SUPER | CTRL, XKB_KEY_Left, focusstack, {.i = -1} },
 	{ SUPER, XKB_KEY_q, spawn, CMD("kitty") },
-	{ SUPER, XKB_KEY_r, spawn, CMD("rofi -show drun") },
+	{ SUPER, XKB_KEY_r, spawn, CMD("wmenu-run") },
 	{ SUPER, XKB_KEY_c, killclient, {0} },
 	{ SUPER, XKB_KEY_m, quit, {0} },
 	{ SUPER, XKB_KEY_v, togglefloating, {0} },

@@ -10,8 +10,8 @@
 
   environment.systemPackages = with pkgs; [
     dwlPackage
-    waybar
-    rofi
+    dwlPackage.panel
+    (callPackage ./dwl/bar/wmenu.nix { })
     kitty
     grim
     slurp
