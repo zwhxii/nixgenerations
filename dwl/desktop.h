@@ -44,7 +44,8 @@ selectlayout(Monitor *m, unsigned int index)
 static struct wlr_box
 tilearea(Monitor *m)
 {
-	struct wlr_box area = m->w;
+	return m->w;
+/*	struct wlr_box area = m->w;
 	int xgap = MIN(5, MAX(0, (area.width - 1) / 2));
 	int ygap = MIN(5, MAX(0, (area.height - 1) / 2));
 
@@ -53,6 +54,7 @@ tilearea(Monitor *m)
 	area.width -= 2 * xgap;
 	area.height -= 2 * ygap;
 	return area;
+*/	
 }
 
 static int
