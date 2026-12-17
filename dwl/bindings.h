@@ -45,6 +45,7 @@ static const Key keys[] = {
 	{ 0, XKB_KEY_XF86MonBrightnessDown, spawn, CMD("brightnessctl -e4 -n2 set 5%-") },
 	{ SUPER, XKB_KEY_Tab, spawn, CMD("@screenshot@") },
 	{ 0, XKB_KEY_Print, spawn, CMD("grim") },
+	{ 0, XKB_KEY_XF86Tools, spawn, CMD("kitty -e codex") },
 	CHVT(1), CHVT(2), CHVT(3), CHVT(4), CHVT(5), CHVT(6),
 	CHVT(7), CHVT(8), CHVT(9), CHVT(10), CHVT(11), CHVT(12),
 };
