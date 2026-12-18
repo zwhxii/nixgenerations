@@ -1,13 +1,11 @@
-enum { Dwindle, Tile, RightTile, Monocle };
+enum { Tile, RightTile, Monocle };
 
-static void dwindle(Monitor *m);
 static void tilewithgaps(Monitor *m);
 static void righttile(Monitor *m);
 static void focusdirection(const Arg *arg);
 static void exchangedirection(const Arg *arg);
 
 static const Layout layouts[] = {
-	[Dwindle] = { "dwindle", dwindle },
 	[Tile] = { "tile", tilewithgaps },
 	[RightTile] = { "right_tile", righttile },
 	[Monocle] = { "monocle", monocle },

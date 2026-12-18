@@ -1,5 +1,119 @@
-/* Policy shared by key bindings, layouts and the Wayland IPC implementation. */
+/* politika dla bindov, layautov i ipc */
 static struct wl_event_source *cursor_center_idle;
+
+static void
+centerfloating(Client *c)
+{
+	struct wlr_box box = c->geom;
+	struct wlr_box area;
+
+	if (!c->mon || !c->isfloating || c->isfullscreen)
+		return;
+	area = c->mon->w;
+	box.x = area.x + MAX(0, (area.width - box.width) / 2);
+	box.y = area.y + MAX(0, (area.height - box.height) / 2);
+	resize(c, box, 0);
+}
+
+/* connector budet perezhyvat suspendy */
+static struct OutputState {
+	uint32_t tagset[2];
+	unsigned int seltags, taglayouts[TAGCOUNT + 1];
+	int x, y, disconnected;
+	struct wl_event_source *fallback;
+} output_states[LENGTH(monrules)];
+
+static int
+outputtimeout(void *data)
+{
+	struct OutputState *state = data;
+
+	wl_event_source_remove(state->fallback);
+	state->fallback = NULL;
+	/* otkluchennye okna edut na svobodnyj monik*/
+	updatemons(NULL, NULL);
+	return 0;
+}
+
+static void
+disconnectoutput(Monitor *m)
+{
+	struct OutputState *state = m->output_state;
+	Client *c;
+
+	if (state && !state->disconnected) {
+		state->disconnected = 1;
+		state->x = m->m.x;
+		state->y = m->m.y;
+		memcpy(state->tagset, m->tagset, sizeof(state->tagset));
+		state->seltags = m->seltags;
+		memcpy(state->taglayouts, m->taglayouts, sizeof(state->taglayouts));
+		/* Give the connector time to reappear without retiling the other output. */
+		state->fallback = wl_event_loop_add_timer(event_loop, outputtimeout, state);
+		if (state->fallback && wl_event_source_timer_update(state->fallback, 5000) < 0) {
+			wl_event_source_remove(state->fallback);
+			state->fallback = NULL;
+		}
+	}
+	wl_list_for_each(c, &clients, link) {
+		if (c->mon != m)
+			continue;
+		/* Don't overwrite the original destination if both outputs go away. */
+		if (state && !c->restore_output) {
+			c->restore_output = state;
+			c->restore_geom = c->isfullscreen ? c->prev : c->geom;
+			c->restore_geom.x -= m->m.x;
+			c->restore_geom.y -= m->m.y;
+		}
+		if (c->restore_output && c->restore_output->fallback) {
+			wlr_scene_node_set_enabled(&c->scene->node, 0);
+			setmon(c, NULL, c->tags);
+		} else {
+			setmon(c, selmon, c->tags);
+		}
+	}
+}
+
+static void
+restoreoutput(Monitor *m)
+{
+	struct OutputState *state = m->output_state;
+	Client *c;
+
+	if (!state || !state->disconnected)
+		return;
+	state->disconnected = 0;
+	if (state->fallback) {
+		wl_event_source_remove(state->fallback);
+		state->fallback = NULL;
+	}
+	memcpy(m->tagset, state->tagset, sizeof(m->tagset));
+	m->seltags = state->seltags;
+	memcpy(m->taglayouts, state->taglayouts, sizeof(m->taglayouts));
+	wl_list_for_each(c, &clients, link) {
+		if (c->restore_output != state)
+			continue;
+		c->restore_output = NULL;
+		if (c->isfloating && c->restore_geom.width) {
+			c->geom = c->restore_geom;
+			c->geom.x += m->m.x;
+			c->geom.y += m->m.y;
+		}
+		setmon(c, m, c->tags);
+		if (!c->restore_geom.width)
+			centerfloating(c);
+	}
+}
+
+static void
+addoutput(Monitor *m)
+{
+	struct OutputState *state = m->output_state;
+	if (state && state->disconnected)
+		wlr_output_layout_add(output_layout, m->wlr_output, state->x, state->y);
+	else
+		wlr_output_layout_add_auto(output_layout, m->wlr_output);
+}
 
 static void
 center_focused_cursor(void *data)
@@ -111,36 +225,6 @@ righttile(Monitor *m)
 	masterstack(m, 1);
 }
 
-static void
-dwindle(Monitor *m)
-{
-	Client *c;
-	unsigned int n = 0, i = 0;
-	struct wlr_box remaining = tilearea(m);
-
-	wl_list_for_each(c, &clients, link)
-		n += istiled(c, m);
-
-	wl_list_for_each(c, &clients, link) {
-		struct wlr_box box = remaining;
-		if (!istiled(c, m))
-			continue;
-		if (++i < n && box.width > 1 && box.height > 1) {
-			if (box.width >= box.height) {
-				box.width /= 2;
-				box.width = MAX(1, box.width);
-				remaining.x += box.width;
-				remaining.width -= box.width;
-			} else {
-				box.height = MAX(1, box.height / 2);
-				remaining.y += box.height;
-				remaining.height -= box.height;
-			}
-		}
-		resize(c, box, 0);
-	}
-}
-
 static Client *
 directionclient(Client *from, int direction)
 {
@@ -240,7 +324,6 @@ specialkey(uint32_t mods, uint32_t keycode, xkb_keysym_t sym)
 
 	if (!locked && selmon && mods == SUPER) {
 		switch (keycode) {
-		case 90: selectlayout(selmon, Dwindle); return 1;
 		case 87: selectlayout(selmon, Tile); return 1;
 		case 88: selectlayout(selmon, RightTile); return 1;
 		case 89: selectlayout(selmon, Monocle); return 1;

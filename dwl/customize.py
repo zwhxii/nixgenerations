@@ -39,12 +39,37 @@ Path("config.h").write_text(config)
 source = Path("dwl.c").read_text()
 source = replace(source, r"~WLR_MODIFIER_CAPS", "~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2)")
 source = replace(source, r"^#define TAGMASK", "#define TAGCOUNT (9)\n#define TAGMASK")
-source = replace(source, r"(\t)?uint32_t tagset\[2\];", "\tuint32_t tagset[2];\n\tunsigned int taglayouts[TAGCOUNT + 1];")
+source = replace(source, r"\tuint32_t tagset\[2\];", """	uint32_t tagset[2];
+	unsigned int taglayouts[TAGCOUNT + 1];
+	struct OutputState *output_state;""")
+source = replace(source, r"\tint isfloating, isurgent, isfullscreen;", """	int isfloating, isurgent, isfullscreen;
+	struct OutputState *restore_output;
+	struct wlr_box restore_geom;""")
 source = replace(source, r'#include "client.h"', '#include "client.h"\n#include "desktop.h"\n#include "ipc.h"')
 source = replace(source, r"wlr_xcursor_manager_create\(NULL, 24\)", 'wlr_xcursor_manager_create(getenv("XCURSOR_THEME"), 24)')
 source = replace(source, r"\bwl_list_init\(&mons\);", "wl_list_init(&mons);\n\tipc_setup();")
 source = replace(source, r"\bm->wlr_output->data = NULL;", "ipc_forget_monitor(m);\n\tm->wlr_output->data = NULL;")
 
+# A tiled client may request more space than its cell. Keep its frame in the
+# layout and clip oversized buffers to the content area inside both borders.
+source = function(source, "applybounds(Client *c, struct wlr_box *bbox)", lambda body: replace(
+    body, r"\t\tclient_get_size_hints\(c, &max, &min\);", """		client_get_size_hints(c, &max, &min);
+		if (!c->isfloating)
+			min = (struct wlr_box){0};"""
+))
+source = function(source, "resize(Client *c, struct wlr_box geo, int interact)", lambda body: replace(
+    replace(body, r"\tclient_set_bounds\(c, geo.width, geo.height\);\n", ""),
+    r"\tclient_set_size\(c, c->geom.width - 2 \* c->bw, c->geom.height - 2 \* c->bw\);\n\tclient_get_clip\(c, &clip\);",
+    """	client_get_clip(c, &clip);
+	if (!c->isfloating) {
+		clip.width = c->geom.width - 2 * c->bw;
+		clip.height = c->geom.height - 2 * c->bw;
+		client_set_bounds(c, clip.width, clip.height);
+	} else {
+		client_set_bounds(c, geo.width, geo.height);
+	}
+	client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);"""
+))
 source = function(source, "arrange(Monitor *m)", lambda body: replace(
     body, r"\bstrncpy\(m->ltsymbol,", "m->lt[m->sellt] = &layouts[m->taglayouts[layoutslot(m)]];\n\tstrncpy(m->ltsymbol,"
 ))
@@ -73,8 +98,53 @@ source = function(source, "createmon(struct wl_listener *listener, void *data)",
 source = function(source, "createmon(struct wl_listener *listener, void *data)", lambda body: replace(
     body, r"m->lt\[0\] = r->lt;",
     "m->lt[0] = r->lt;\n"
-    "\t\t\tfor (size_t i = 0; i < LENGTH(m->taglayouts); i++)\n"
+    "\t\t\tif (r->name)\n"
+    "\t\t\t\tm->output_state = &output_states[r - monrules];\n"
+    "\t\t\tfor (i = 0; i < LENGTH(m->taglayouts); i++)\n"
     "\t\t\t\tm->taglayouts[i] = r->lt - layouts;"
+))
+source = function(source, "mapnotify(struct wl_listener *listener, void *data)", lambda body: replace(
+    body, r"\tprintstatus\(\);", """	if (p && p->restore_output) {
+		/* Dialogs opened during a reconnect follow their parent. */
+		c->restore_output = p->restore_output;
+		c->restore_geom = (struct wlr_box){0};
+		c->tags = p->tags;
+	}
+	centerfloating(c);
+	printstatus();"""
+))
+source = function(source, "closemon(Monitor *m)", lambda body: replace(
+    body, r"\t/\* update selmon.*?(?=\tfocusclient\()", """	Monitor *other;
+
+	if (m == selmon) {
+		selmon = NULL;
+		wl_list_for_each(other, &mons, link) {
+			if (other != m && other->wlr_output->enabled) {
+				selmon = other;
+				break;
+			}
+		}
+	}
+	disconnectoutput(m);
+"""
+))
+source = function(source, "updatemons(struct wl_listener *listener, void *data)", lambda body: replace(
+    replace(body, r"wlr_output_layout_add_auto\(output_layout, m->wlr_output\);", "addoutput(m);"),
+    r"\t\tarrangelayers\(m\);", "\t\tarrangelayers(m);\n\t\trestoreoutput(m);"
+))
+source = function(source, "updatemons(struct wl_listener *listener, void *data)", lambda body: replace(
+    body, r"if \(!c->mon && client_surface\(c\)->mapped\)",
+    """if (!c->mon && client_surface(c)->mapped
+					&& !(c->restore_output && c->restore_output->fallback))"""
+))
+source = function(source, "configurex11(struct wl_listener *listener, void *data)", lambda body: replace(
+    body, r"\tif \(\(c->isfloating", "\tif (!c->mon)\n\t\treturn;\n\tif ((c->isfloating"
+))
+source = function(source, "setmon(Client *c, Monitor *m, uint32_t newtags)", lambda body: replace(
+    body, r"\tif \(oldmon == m\)", """	/* Manual moves and unmaps cancel a pending return to a disconnected output. */
+	if (!newtags)
+		c->restore_output = NULL;
+	if (oldmon == m)"""
 ))
 source = function(source, "printstatus(void)", lambda body: replace(
     body, r"\bfflush\(stdout\);", "fflush(stdout);\n\tipc_publish();"
